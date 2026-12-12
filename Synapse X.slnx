@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Synapse X.csproj" Id="83fd7efd-47ef-4d49-9a82-8481fed5fc6b">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
+</Solution>
