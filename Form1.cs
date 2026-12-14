@@ -694,39 +694,47 @@ Color.FromArgb(75, 175, 255), FontStyle.Bold);
                 }
             }
         }
-        // --- SETTINGS & CUSTOM THEME CREATOR ---
+        // --- SETTINGS & THEME CREATOR ---
         private void settingsButton_Click(object sender, EventArgs e)
         {
             Form settingsForm = new Form
             {
                 Text = "Settings & Theme Creator",
-                Size = new Size(310, 385),
-                FormBorderStyle = FormBorderStyle.FixedToolWindow,
+                Size = new Size(430, 570),
+                MinimumSize = new Size(430, 570),
+                MaximumSize = new Size(430, 570),
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
                 StartPosition = FormStartPosition.CenterParent,
                 BackColor = ThemeManager.MainBg,
                 ForeColor = ThemeManager.TextColor
             };
+
             CheckBox topMostCheck = new CheckBox
             {
                 Text = "Always on Top",
                 Checked = this.TopMost,
-                Location = new Point(20, 15),
-                AutoSize = true
+                Location = new Point(20, 16),
+                AutoSize = true,
+                ForeColor = ThemeManager.TextColor
             };
             topMostCheck.CheckedChanged += (s, ev) => this.TopMost = topMostCheck.Checked;
+
             Label fontLabel = new Label
             {
                 Text = "Editor Font Size:",
-                Location = new Point(20, 48),
-                AutoSize = true
+                Location = new Point(20, 49),
+                AutoSize = true,
+                ForeColor = ThemeManager.TextColor
             };
             NumericUpDown fontSizeBox = new NumericUpDown
             {
                 Minimum = 8,
                 Maximum = 24,
-                Value = (decimal)richTextBox1.Font.Size,
-                Location = new Point(140, 45),
-                Width = 60,
+                Value = Math.Max(8, Math.Min(24, (decimal)richTextBox1.Font.Size)),
+                Location = new Point(145, 46),
+                Width = 65,
                 BackColor = ThemeManager.PanelBg,
                 ForeColor = ThemeManager.TextColor
             };
@@ -735,26 +743,155 @@ Color.FromArgb(75, 175, 255), FontStyle.Bold);
                 richTextBox1.Font = new Font("Consolas", (float)fontSizeBox.Value);
                 HighlightSyntaxAndErrors();
             };
+
+            Label presetLabel = new Label
+            {
+                Text = "Theme Preset",
+                Location = new Point(20, 86),
+                AutoSize = true,
+                ForeColor = ThemeManager.TextColor,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+            };
+            ComboBox presetSelector = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(145, 82),
+                Size = new Size(245, 26),
+                BackColor = ThemeManager.PanelBg,
+                ForeColor = ThemeManager.TextColor
+            };
+            presetSelector.Items.AddRange(ThemeManager.PresetNames);
+            string selectedPreset = ThemeManager.PresetNames.Contains(ThemeManager.ActiveThemeName)
+                ? ThemeManager.ActiveThemeName : "Custom";
+            presetSelector.SelectedItem = selectedPreset;
+
+            List<Button> swatches = new List<Button>();
+            Action refreshSwatches = () =>
+            {
+                Color[] current = {
+                    ThemeManager.MainBg, ThemeManager.TopBarBg, ThemeManager.PanelBg,
+                    ThemeManager.ButtonBg, ThemeManager.AccentColor, ThemeManager.TextColor
+                };
+                for (int i = 0; i < swatches.Count && i < current.Length; i++)
+                {
+                    swatches[i].BackColor = current[i];
+                    swatches[i].ForeColor = current[i].GetBrightness() > 0.5f ? Color.Black : Color.White;
+                }
+            };
+
+            presetSelector.SelectedIndexChanged += (s, ev) =>
+            {
+                if (presetSelector.SelectedItem == null) return;
+                ThemeManager.ApplyPreset(presetSelector.SelectedItem.ToString());
+                ThemeManager.SaveTheme();
+                ApplyTheme();
+                refreshSwatches();
+            };
+
             Label themeHeader = new Label
             {
-                Text = "Custom Theme Colors (Applies to Loader & UI)",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                Location = new Point(20, 82),
-                AutoSize = true
+                Text = "Custom Theme Colors",
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Location = new Point(20, 122),
+                AutoSize = true,
+                ForeColor = ThemeManager.TextColor
             };
             settingsForm.Controls.Add(themeHeader);
-            int yPos = 108;
-            AddColorPickerRow(settingsForm, "Main Background:", () => ThemeManager.MainBg, c => ThemeManager.MainBg = c, ref yPos);
-            AddColorPickerRow(settingsForm, "Top Bar:", () => ThemeManager.TopBarBg, c => ThemeManager.TopBarBg = c, ref yPos);
-            AddColorPickerRow(settingsForm, "Editor & Logs Box:", () => ThemeManager.PanelBg, c => ThemeManager.PanelBg = c, ref yPos);
-            AddColorPickerRow(settingsForm, "Buttons:", () => ThemeManager.ButtonBg, c => ThemeManager.ButtonBg = c, ref yPos);
-            AddColorPickerRow(settingsForm, "Loader Bar / Accent:", () => ThemeManager.AccentColor, c => ThemeManager.AccentColor = c, ref yPos);
-            AddColorPickerRow(settingsForm, "Text Color:", () => ThemeManager.TextColor, c => ThemeManager.TextColor = c, ref yPos);
+
+            int yPos = 150;
+            swatches.Add(AddColorPickerRow(settingsForm, "Main Background:", () => ThemeManager.MainBg, c => ThemeManager.MainBg = c, ref yPos));
+            swatches.Add(AddColorPickerRow(settingsForm, "Top Bar:", () => ThemeManager.TopBarBg, c => ThemeManager.TopBarBg = c, ref yPos));
+            swatches.Add(AddColorPickerRow(settingsForm, "Editor & Logs:", () => ThemeManager.PanelBg, c => ThemeManager.PanelBg = c, ref yPos));
+            swatches.Add(AddColorPickerRow(settingsForm, "Buttons:", () => ThemeManager.ButtonBg, c => ThemeManager.ButtonBg = c, ref yPos));
+            swatches.Add(AddColorPickerRow(settingsForm, "Accent:", () => ThemeManager.AccentColor, c => ThemeManager.AccentColor = c, ref yPos));
+            swatches.Add(AddColorPickerRow(settingsForm, "Text:", () => ThemeManager.TextColor, c => ThemeManager.TextColor = c, ref yPos));
+
+            Button importButton = new Button
+            {
+                Text = "Import JSON",
+                Location = new Point(20, 345),
+                Size = new Size(115, 32),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.ButtonBg,
+                ForeColor = ThemeManager.TextColor
+            };
+            importButton.Click += (s, ev) =>
+            {
+                using (OpenFileDialog dialog = new OpenFileDialog { Filter = "Theme JSON (*.json)|*.json", Title = "Import Theme" })
+                {
+                    if (dialog.ShowDialog(settingsForm) == DialogResult.OK)
+                    {
+                        try
+                        {
+                            ThemeManager.ImportTheme(dialog.FileName);
+                            ApplyTheme();
+                            refreshSwatches();
+                            presetSelector.SelectedItem = "Custom";
+                            MessageBox.Show(settingsForm, "Theme imported successfully.", "Theme Creator", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show(settingsForm, "Could not import this theme: " + ex.Message, "Theme Creator", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }
+                }
+            };
+
+            Button exportButton = new Button
+            {
+                Text = "Export JSON",
+                Location = new Point(145, 345),
+                Size = new Size(115, 32),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.ButtonBg,
+                ForeColor = ThemeManager.TextColor
+            };
+            exportButton.Click += (s, ev) =>
+            {
+                using (SaveFileDialog dialog = new SaveFileDialog
+                {
+                    Filter = "Theme JSON (*.json)|*.json",
+                    Title = "Export Theme",
+                    FileName = (ThemeManager.ActiveThemeName ?? "Custom") + ".json"
+                })
+                {
+                    if (dialog.ShowDialog(settingsForm) == DialogResult.OK)
+                    {
+                        try
+                        {
+                            ThemeManager.ExportTheme(dialog.FileName);
+                            MessageBox.Show(settingsForm, "Theme exported successfully.", "Theme Creator", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show(settingsForm, "Could not export this theme: " + ex.Message, "Theme Creator", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }
+                }
+            };
+
+            Button saveCustomButton = new Button
+            {
+                Text = "Save Custom",
+                Location = new Point(270, 345),
+                Size = new Size(120, 32),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.AccentColor,
+                ForeColor = Color.White
+            };
+            saveCustomButton.Click += (s, ev) =>
+            {
+                ThemeManager.ActiveThemeName = "Custom";
+                ThemeManager.SaveTheme();
+                presetSelector.SelectedItem = "Custom";
+                MessageBox.Show(settingsForm, "Custom theme saved.", "Theme Creator", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
             Button previewLoaderBtn = new Button
             {
                 Text = "Preview Loader",
-                Location = new Point(20, yPos + 8),
-                Size = new Size(125, 28),
+                Location = new Point(20, 405),
+                Size = new Size(175, 32),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = ThemeManager.AccentColor,
                 ForeColor = Color.White
@@ -763,15 +900,14 @@ Color.FromArgb(75, 175, 255), FontStyle.Bold);
             previewLoaderBtn.Click += (s, ev) =>
             {
                 using (LoadingForm preview = new LoadingForm())
-                {
                     preview.ShowDialog(settingsForm);
-                }
             };
+
             Button resetThemeBtn = new Button
             {
                 Text = "Reset Default",
-                Location = new Point(155, yPos + 8),
-                Size = new Size(120, 28),
+                Location = new Point(215, 405),
+                Size = new Size(175, 32),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = ThemeManager.ButtonBg,
                 ForeColor = ThemeManager.TextColor
@@ -779,32 +915,41 @@ Color.FromArgb(75, 175, 255), FontStyle.Bold);
             resetThemeBtn.FlatAppearance.BorderSize = 0;
             resetThemeBtn.Click += (s, ev) =>
             {
-                ThemeManager.ResetToDefault();
+                ThemeManager.ApplyPreset("Dark");
+                ThemeManager.SaveTheme();
                 ApplyTheme();
-                settingsForm.Close();
+                refreshSwatches();
+                presetSelector.SelectedItem = "Dark";
             };
+
             settingsForm.Controls.Add(topMostCheck);
             settingsForm.Controls.Add(fontLabel);
             settingsForm.Controls.Add(fontSizeBox);
+            settingsForm.Controls.Add(presetLabel);
+            settingsForm.Controls.Add(presetSelector);
+            settingsForm.Controls.Add(importButton);
+            settingsForm.Controls.Add(exportButton);
+            settingsForm.Controls.Add(saveCustomButton);
             settingsForm.Controls.Add(previewLoaderBtn);
             settingsForm.Controls.Add(resetThemeBtn);
             settingsForm.ShowDialog(this);
         }
-        private void AddColorPickerRow(Form parent, string labelText, ColorGetter getColor, ColorSetter setColor, ref int y)
+        private Button AddColorPickerRow(Form parent, string labelText, ColorGetter getColor, ColorSetter setColor, ref int y)
         {
             Label lbl = new Label
             {
                 Text = labelText,
                 Location = new Point(20, y + 4),
-                AutoSize = true
+                AutoSize = true,
+                ForeColor = ThemeManager.TextColor
             };
             Button colorSwatch = new Button
             {
-                Location = new Point(195, y),
-                Size = new Size(80, 24),
+                Location = new Point(285, y),
+                Size = new Size(105, 24),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = getColor(),
-                Text = "Pick...",
+                Text = "Choose color",
                 ForeColor = getColor().GetBrightness() > 0.5f ? Color.Black : Color.White
             };
             colorSwatch.FlatAppearance.BorderSize = 1;
@@ -813,19 +958,21 @@ Color.FromArgb(75, 175, 255), FontStyle.Bold);
             {
                 using (ColorDialog cd = new ColorDialog { Color = getColor(), FullOpen = true })
                 {
-                    if (cd.ShowDialog() == DialogResult.OK)
+                    if (cd.ShowDialog(parent) == DialogResult.OK)
                     {
                         setColor(cd.Color);
-                        colorSwatch.BackColor = cd.Color;
-                        colorSwatch.ForeColor = cd.Color.GetBrightness() > 0.5f ? Color.Black : Color.White;
+                        ThemeManager.ActiveThemeName = "Custom";
                         ThemeManager.SaveTheme();
                         ApplyTheme();
+                        colorSwatch.BackColor = cd.Color;
+                        colorSwatch.ForeColor = cd.Color.GetBrightness() > 0.5f ? Color.Black : Color.White;
                     }
                 }
             };
             parent.Controls.Add(lbl);
             parent.Controls.Add(colorSwatch);
             y += 30;
+            return colorSwatch;
         }
         // --- WINDOW DRAG & CONTROLS ---
         private void topPanel_MouseDown(object sender, MouseEventArgs e)
